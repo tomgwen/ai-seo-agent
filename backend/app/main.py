@@ -10,9 +10,22 @@ from fastapi.responses import JSONResponse
 
 from . import config
 from .llm import LLMError
-from .schemas import Article, ArticleRequest, Outline, PublishRequest, PublishResult, TopicRequest
+from .materials import MaterialsError
+from .schemas import (
+    Article,
+    ArticleRequest,
+    KeywordRequest,
+    KeywordSuggestions,
+    Outline,
+    PublishRequest,
+    PublishResult,
+    TopicPlan,
+    TopicRequest,
+)
 from .skills.content_writer import write_article
+from .skills.keyword_suggester import suggest_keywords
 from .skills.outline_planner import plan_outline
+from .skills.topic_planner import suggest_topics
 from .wordpress import WordPressError, publish_draft
 
 app = FastAPI(title="AI SEO Article Agent")
@@ -39,6 +52,12 @@ async def handle_wordpress_error(request: Request, exc: WordPressError):
     return JSONResponse(status_code=502, content={"detail": str(exc)})
 
 
+# 公司資料夾讀不到是後端設定的問題（不是上游服務），所以回 500
+@app.exception_handler(MaterialsError)
+async def handle_materials_error(request: Request, exc: MaterialsError):
+    return JSONResponse(status_code=500, content={"detail": str(exc)})
+
+
 @app.get("/api/health")
 def health():
     return {
@@ -50,19 +69,33 @@ def health():
 
 # 用一般的 def（不是 async def）：FastAPI 會把它丟到 thread pool 執行，
 # 等 Claude 回應時不會卡住其他請求
+@app.post("/api/topics", response_model=TopicPlan)
+def plan_topics():
+    """輔助功能：自動選題（讀公司資料夾 + WordPress 已有文章，提出選題讓使用者挑）。
+    不收任何輸入：資料夾位置寫在後端設定裡，前端不能指定。
+    """
+    return suggest_topics()
+
+
+@app.post("/api/keywords", response_model=KeywordSuggestions)
+def recommend_keywords(req: KeywordRequest):
+    """輔助功能：根據主題推薦相關關鍵字（不在兩步 Pipeline 裡，按按鈕才會呼叫）"""
+    return {"suggestions": suggest_keywords(req)}
+
+
 @app.post("/api/outline", response_model=Outline)
 def create_outline(req: TopicRequest):
-    """Step 1：大綱規劃"""
-    return plan_outline(req.topic, req.keywords)
+    """Step 1：大綱規劃（research=true 時會先上網研究）"""
+    return plan_outline(req)
 
 
 @app.post("/api/article", response_model=Article)
 def create_article(req: ArticleRequest):
     """Step 2：內文生成（大綱由前端放在 request body 送回來）"""
-    return write_article(req.topic, req.keywords, req.outline)
+    return write_article(req)
 
 
 @app.post("/api/publish", response_model=PublishResult)
 def publish(req: PublishRequest):
-    """Task 3：發布到 WordPress（草稿）"""
-    return publish_draft(req.title, req.html)
+    """Task 3：發布到 WordPress（草稿），連同網址代稱和摘要"""
+    return publish_draft(req.title, req.html, slug=req.slug, excerpt=req.meta_description)

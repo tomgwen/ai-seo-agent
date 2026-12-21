@@ -38,13 +38,24 @@ function readErrorMessage(data, status) {
 }
 
 export const api = {
-  /** Step 1：大綱規劃 */
-  createOutline: ({ topic, keywords }) => postJSON('/api/outline', { topic, keywords }),
+  /** 輔助功能：自動選題（後端讀公司資料夾 + WordPress 已有文章），不用送任何輸入 */
+  suggestTopics: () => postJSON('/api/topics', {}),
+
+  /** 輔助功能：根據主題推薦相關關鍵字 */
+  suggestKeywords: ({ topic, keywords }) => postJSON('/api/keywords', { topic, keywords }),
+
+  /**
+   * Step 1：大綱規劃
+   * brand、cta 是選填的行銷設定（空字串就是沒填）；research = true 會先上網研究
+   */
+  createOutline: ({ topic, keywords, brand, cta, research }) =>
+    postJSON('/api/outline', { topic, keywords, brand, cta, research }),
 
   /** Step 2：內文生成，把 Step 1 的大綱放進 payload */
-  createArticle: ({ topic, keywords, outline }) =>
-    postJSON('/api/article', { topic, keywords, outline }),
+  createArticle: ({ topic, keywords, brand, cta, research, outline }) =>
+    postJSON('/api/article', { topic, keywords, brand, cta, research, outline }),
 
-  /** 發布到 WordPress（草稿） */
-  publish: ({ title, html }) => postJSON('/api/publish', { title, html }),
+  /** 發布到 WordPress（草稿），連同網址代稱和摘要 */
+  publish: ({ title, slug, meta_description, html }) =>
+    postJSON('/api/publish', { title, slug, meta_description, html }),
 }

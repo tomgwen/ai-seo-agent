@@ -12,14 +12,15 @@ export default function App() {
 
   /**
    * 按「生成」：依序呼叫兩個 API，每完成一步就 dispatch 一次，畫面跟著變。
+   * input = { topic, keywords, brand, cta }（brand、cta 是選填）
    */
-  async function handleGenerate({ topic, keywords }) {
+  async function handleGenerate(input) {
     dispatch({ type: 'GENERATE' }) // → outlining
 
     // Step 1
     let outline
     try {
-      outline = await api.createOutline({ topic, keywords })
+      outline = await api.createOutline(input)
       dispatch({ type: 'OUTLINE_SUCCESS', outline }) // → writing
     } catch (err) {
       dispatch({ type: 'GENERATE_FAIL', step: 'outline', error: err.message })
@@ -31,7 +32,7 @@ export default function App() {
     // 這裡用區域變數 outline，不用 state.outline：
     // dispatch 之後 state 要等下一次 render 才會更新，這個函式裡的 state 還是舊的
     try {
-      const article = await api.createArticle({ topic, keywords, outline })
+      const article = await api.createArticle({ ...input, outline })
       dispatch({ type: 'ARTICLE_SUCCESS', article }) // → ready
       toast.success('文章生成完成')
     } catch (err) {
@@ -46,7 +47,8 @@ export default function App() {
   async function handlePublish() {
     dispatch({ type: 'PUBLISH' }) // → publishing
     try {
-      const post = await api.publish({ title: state.article.title, html: state.article.html })
+      // article 裡有 title、slug、meta_description、html，api.publish 會挑出這四個送出
+      const post = await api.publish(state.article)
       dispatch({ type: 'PUBLISH_SUCCESS', post }) // → published
       toast.success('已發布到 WordPress（草稿）')
     } catch (err) {
@@ -56,16 +58,47 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen">
       <Toaster richColors position="top-center" />
-      <main className="mx-auto max-w-3xl space-y-6 px-4 py-10">
-        <header className="space-y-1">
-          <h1 className="text-2xl font-bold text-slate-900">AI SEO 文章 Agent</h1>
-          <p className="text-sm text-slate-500">
-            輸入主題和關鍵字，AI 會先規劃大綱、再寫成文章，最後發布到 WordPress。
-          </p>
-        </header>
 
+      {/* 頂部導覽列 */}
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
+          <span className="flex items-center gap-2.5 text-lg font-semibold tracking-wide text-slate-800">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-600 to-brand-900 text-sm font-bold text-white">
+              AI
+            </span>
+            SEO 文章 Agent
+          </span>
+          <span className="hidden text-sm font-semibold text-slate-500 sm:block">AI 內容行銷自動化</span>
+        </div>
+      </header>
+
+      {/* 主視覺 */}
+      <section className="hero text-white">
+        <div className="relative mx-auto max-w-5xl px-6 pb-28 pt-16 sm:pt-20">
+          <p className="mb-3 text-sm font-semibold tracking-[0.2em] text-brand-200">AI SEO CONTENT AGENT</p>
+          <h1 className="text-3xl font-semibold leading-tight tracking-[2px] sm:text-5xl">
+            一鍵產出 SEO 行銷文章
+          </h1>
+          <p className="mt-4 max-w-3xl text-base leading-relaxed text-white/80 sm:text-lg">
+            輸入主題和關鍵字，AI 先規劃大綱、再寫成 HTML 文章，最後發布到 WordPress 草稿。
+          </p>
+          <ol className="mt-8 flex flex-wrap items-center gap-3 text-sm font-semibold">
+            {['規劃大綱', '撰寫內文', '發布 WordPress'].map((label, i) => (
+              <li key={label} className="flex items-center gap-3">
+                <span className="rounded-full border border-white/70 px-4 py-1.5">
+                  {i + 1}. {label}
+                </span>
+                {i < 2 && <span className="text-white/50">→</span>}
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* 表單卡片往上疊在主視覺底部 */}
+      <main className="relative mx-auto -mt-16 max-w-3xl space-y-6 px-4 pb-16">
         <TopicForm disabled={busy} onSubmit={handleGenerate} />
 
         {state.status !== 'idle' && (

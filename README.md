@@ -2,6 +2,13 @@
 
 輸入行銷主題和關鍵字，後端用 **2 階段 AI Skill Pipeline** 自動完成「大綱規劃 → HTML 內文撰寫」，前端即時顯示進度與預覽，最後一鍵發布到本機 WordPress（草稿）。
 
+其他功能：
+- **自動選題**：不用輸入，AI 讀公司資料夾（`backend/materials/`）和 WordPress 上已有的文章，提出選題讓你挑；點一個就自動填好表單
+- **推薦相關關鍵字**：輸入主題後按一下，AI 推薦延伸關鍵字（沒有真實搜尋量數據）
+- **網路研究**（選填）：Step 1 先上網搜尋排名前面的文章，找出差異化的機會再規劃大綱，並列出參考來源
+- **行銷設定**（選填）：要推廣的品牌和行動呼籲（CTA），AI 會自然地放進文章
+- 發布時連同英文網址代稱（slug）和摘要一起寫進 WordPress
+
 - 前端：React 19 + Vite + Tailwind CSS
 - 後端：Python FastAPI
 - LLM：Claude（`claude-opus-5-5`，可用環境變數切換）
@@ -93,6 +100,8 @@ npm run dev
 
 API 用量是向 Console 的組織計費，跟 claude.ai 的訂閱分開。
 
+費用參考（`claude-opus-5-5`，實測）：一篇文章約 0.1 美元；自動選題一次約 0.03 美元；勾選「網路研究」的話約 0.45 美元（搜尋結果會占用大量 token，每次搜尋另計 0.01 美元）。網路搜尋在 Console 預設是開啟的；如果組織管理員關掉了，勾選網路研究會顯示錯誤訊息。
+
 ## 專案結構
 
 ```
@@ -101,7 +110,12 @@ backend/app/
   llm.py                     呼叫 Claude 的共用函式
   skills/outline_planner.py  Step 1：大綱規劃（Structured Outputs 輸出 JSON）
   skills/content_writer.py   Step 2：內文生成（HTML + nh3 白名單清洗）
-  wordpress.py               發布草稿到 WordPress
+  skills/web_researcher.py   Step 1 的選項：用網路搜尋工具研究排名前面的文章
+  skills/keyword_suggester.py 輔助：推薦相關關鍵字
+  skills/topic_planner.py    輔助：自動選題
+  materials.py               讀公司資料夾（自動選題用）
+  wordpress.py               發布草稿、讀已有文章標題
+backend/materials/           公司資料（範例：虛構的咖啡烘焙所，換成你的資料就會依你的資料選題）
 frontend/src/
   App.jsx                    流程控制：依序呼叫兩個 API
   state/pipelineReducer.js   狀態機（idle → outlining → writing → ready → publishing → published）

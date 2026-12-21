@@ -24,7 +24,7 @@ function getStepState(index, status, failedStep) {
 
 function StepIcon({ state }) {
   if (state === 'active') {
-    return <span className="h-5 w-5 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600" />
+    return <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand-200 border-t-brand-600" />
   }
   const styles = {
     done: 'bg-green-500 text-white',
@@ -66,13 +66,16 @@ export default function StepTracker({ status, failedStep, error, outline }) {
         ))}
       </ol>
 
-      {activeIndex >= 0 && <p className="text-sm text-indigo-600">{STEPS[activeIndex].activeText}</p>}
+      {activeIndex >= 0 && <p className="text-sm text-brand-600">{STEPS[activeIndex].activeText}</p>}
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}（可以直接再按一次「生成文章」重試）</p>}
 
       {/* Step 1 完成後就能先看大綱，不用等 Step 2 */}
       {outline && (
         <details className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
-          <summary className="cursor-pointer font-medium text-slate-700">查看 Step 1 產生的大綱</summary>
+          <summary className="cursor-pointer font-medium text-slate-700">
+            查看 Step 1 產生的大綱
+            {outline.references.length > 0 && `（參考了 ${outline.references.length} 篇網路文章）`}
+          </summary>
           <div className="mt-2 space-y-2">
             <p>
               <span className="font-medium">標題：</span>
@@ -90,6 +93,28 @@ export default function StepTracker({ status, failedStep, error, outline }) {
                 </li>
               ))}
             </ol>
+
+            {/* 有開網路研究才會有：研究摘要 + 參考來源（網址來自搜尋結果，不是 AI 自己寫的） */}
+            {outline.research_notes && (
+              <div className="space-y-1 border-t border-slate-200 pt-2">
+                <p className="font-medium">網路研究摘要：</p>
+                <p className="whitespace-pre-line text-slate-500">{outline.research_notes}</p>
+              </div>
+            )}
+            {outline.references.length > 0 && (
+              <div className="space-y-1">
+                <p className="font-medium">參考來源：</p>
+                <ul className="list-disc space-y-0.5 pl-5">
+                  {outline.references.map((r) => (
+                    <li key={r.url}>
+                      <a href={r.url} target="_blank" rel="noreferrer" className="text-brand-600 underline">
+                        {r.title}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         </details>
       )}

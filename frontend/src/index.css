@@ -1,7 +1,42 @@
 @import "tailwindcss";
 
+/* 品牌色：藍綠色系，取代 Tailwind 預設的 indigo。定義後就能用 bg-brand-600、text-brand-700 這類 class */
+@theme {
+  --color-brand-50: #e8f5f8;
+  --color-brand-100: #cdeaf0;
+  --color-brand-200: #9dd4e1;
+  --color-brand-300: #6bbdd0;
+  --color-brand-600: #007a99;
+  --color-brand-700: #005f78;
+  --color-brand-900: #0c2a38;
+}
+
 body {
-  font-family: system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+  font-family: "Microsoft JhengHei", "微軟正黑體", "PingFang TC", "Noto Sans TC", system-ui, sans-serif;
+  background-color: #f7f8f8;
+  color: #4a4a4a;
+}
+
+/* 主視覺：深藍綠漸層 + 網格線，營造科技感（純 CSS，不用圖片） */
+.hero {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 80% 20%, rgba(80, 190, 215, 0.35), transparent 55%),
+    radial-gradient(ellipse at 10% 90%, rgba(0, 122, 153, 0.45), transparent 50%),
+    linear-gradient(135deg, #0b1f2b 0%, #123a4c 50%, #1b5b70 100%);
+}
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-size: 44px 44px;
+  /* 網格線只在右邊明顯，往左淡出，避免干擾標題文字 */
+  mask-image: linear-gradient(90deg, transparent 10%, black 75%);
+  pointer-events: none;
 }
 
 /* Tailwind 會清掉 h1、p、ul 的預設樣式，這裡替文章預覽補回來 */
@@ -17,7 +52,7 @@ body {
   font-weight: 700;
   margin: 1.75rem 0 0.75rem;
   padding-left: 0.75rem;
-  border-left: 4px solid #6366f1;
+  border-left: 4px solid #007a99;
   color: #0f172a;
 }
 .article-preview p {
