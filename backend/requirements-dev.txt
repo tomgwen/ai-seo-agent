@@ -1,0 +1,5 @@
+-r requirements.txt
+
+# 只有跑測試才需要
+pytest==9.2.0
+httpx==0.29.0  # FastAPI 的 TestClient 需要

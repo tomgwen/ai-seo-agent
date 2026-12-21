@@ -121,13 +121,19 @@ stateDiagram-v2
 **兩個 API 之間怎麼銜接（`App.jsx` 的 `handleGenerate`）**
 
 ```js
-dispatch({ type: 'GENERATE' })                   // → outlining
-const outline = await api.createOutline(...)     // Step 1
-dispatch({ type: 'OUTLINE_SUCCESS', outline })   // → writing
-const article = await api.createArticle(..., outline) // Step 2，大綱放在 payload
-dispatch({ type: 'ARTICLE_SUCCESS', article })   // → ready
+dispatch({ type: 'GENERATE', at: Date.now() })                 // → outlining
+const outline = await api.createOutline(...)                   // Step 1
+dispatch({ type: 'OUTLINE_SUCCESS', outline, at: Date.now() }) // → writing
+const article = await api.createArticle(..., outline)          // Step 2，大綱放在 payload
+dispatch({ type: 'ARTICLE_SUCCESS', article, at: Date.now() }) // → ready
 // 任何一步 throw → catch 裡 dispatch GENERATE_FAIL，並記下是哪一步失敗
 ```
+
+**在錯誤的狀態收到 action 就忽略**：每個 action 只在對的狀態才生效，例如 `OUTLINE_SUCCESS` 只在 `outlining` 時接受、`PUBLISH_FAIL` 只在 `publishing` 時接受，其他情況直接回傳原本的 state。這樣過時或重複的 API 回應晚到，也不會把畫面改亂。寫測試時發現 `GENERATE_FAIL`、`PUBLISH_SUCCESS`、`PUBLISH_FAIL` 原本沒有檢查，已經補上。
+
+**每一步花了幾秒**：進度條會顯示每一步的秒數（進行中的步驟秒數會一直跑），完成後顯示總共幾秒。Step 2 要等 30 秒左右，有秒數就看得出來系統還在跑。
+- reducer 必須是純函式，所以裡面不呼叫 `Date.now()`；時間由 `App.jsx` 在 dispatch 時放進 `action.at`，reducer 只負責存進 `state.timing`。
+- 秒數的換算寫成純函式 `state/stepTiming.js`，方便測試；讓秒數跟著跑的計時器（`setInterval`）只跟畫面有關，放在 `StepTracker` 自己的 `useNow` hook，生成結束就清掉。
 
 ## 6. Prompt 設計與 Pipeline 串接
 
@@ -249,6 +255,20 @@ dispatch({ type: 'ARTICLE_SUCCESS', article })   // → ready
 
 **原則**：任何錯誤都不會讓整頁壞掉；生成失敗可以直接重試，發布失敗不會弄丟已生成的文章。
 
+## 測試
+
+測試不會呼叫 Claude、也不會連到 WordPress（`conftest.py` 會擋掉），所以不花錢、不用網路，幾秒內跑完。
+
+- **前端**（Vitest，`npm test`）
+  - `pipelineReducer.test.js`：每一個狀態轉移、失敗和重試、發布失敗時文章保留、在錯誤狀態收到 action 會被忽略、reducer 不會改到傳進來的 state
+  - `stepTiming.test.js`：每一步秒數的換算（進行中、完成、失敗）
+- **後端**（pytest，`python -m pytest`）
+  - `test_schemas.py`：輸入驗證（空白主題、關鍵字去重複、網址代稱清理）
+  - `test_clean_html.py`：HTML 白名單清洗（`<script>`、`onclick`、`<img onerror>` 都會被清掉）
+  - `test_wordpress.py`：送出的內容（草稿、slug、摘要、拿掉開頭的 `<h1>`）和各種錯誤訊息，包含「密碼錯時讀草稿回 400」的踩雷點
+  - `test_cleanup.py`、`test_topic_planner.py`、`test_materials.py`：模型輸出的檢查、自動選題、讀公司資料夾
+  - `test_api.py`：錯誤轉成 `{"detail": ...}`、CORS 只允許前端網址
+
 ## 9. 檔案結構
 
 ```
@@ -258,6 +278,8 @@ ai-seo-agent/
 ├── docs/ARCHITECTURE.md      # 本文件
 ├── backend/
 │   ├── requirements.txt
+│   ├── requirements-dev.txt  # 測試用（pytest、httpx）
+│   ├── tests/                # 後端測試
 │   ├── .env.example          # 複製成 .env 後填入金鑰
 │   ├── materials/            # 公司資料（範例：虛構的咖啡烘焙所）
 │   └── app/
@@ -279,7 +301,8 @@ ai-seo-agent/
     └── src/
         ├── App.jsx                   # 流程控制（handleGenerate / handlePublish）
         ├── api.js                    # fetch 包裝、錯誤轉換
-        ├── state/pipelineReducer.js  # 狀態機
+        ├── state/pipelineReducer.js  # 狀態機（同資料夾有 .test.js 測試）
+        ├── state/stepTiming.js       # 每一步花了幾秒（純函式）
         └── components/
             ├── TopicForm.jsx         # 主題、關鍵字（含推薦、拖曳排序）、行銷設定、網路研究開關
             ├── TopicIdeas.jsx        # 自動選題卡片，選了就填進表單
@@ -296,7 +319,6 @@ ai-seo-agent/
 ## 11. 之後可以改進的地方
 
 - 「取消生成」按鈕：用 `AbortController` 中斷進行中的 fetch
-- 顯示每個 Step 花了幾秒
 - 改用 SSE 串流，讓 Step 2 的文章邊寫邊出現
 - 加上 Step 3「SEO 檢查」skill：檢查關鍵字密度、標題長度、摘要長度，不合格就自動修正
 - 網路研究改用比較便宜的模型，或減少搜尋次數，降低費用

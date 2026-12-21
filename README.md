@@ -69,6 +69,7 @@ cp .env.example .env
 | `WP_USERNAME` | WordPress 管理員帳號 |
 | `WP_APP_PASSWORD` | 第 1 步產生的應用程式密碼 |
 | `CORS_ORIGINS` | 允許的前端網址，預設 `http://localhost:5173` |
+| `MATERIALS_DIR` | 自動選題要讀的公司資料夾，預設 `backend/materials`（虛構的範例資料） |
 
 啟動（在 `backend/` 資料夾裡）：
 
@@ -90,6 +91,29 @@ npm run dev
 ```
 
 打開 http://localhost:5173 就可以使用。
+
+## 執行測試
+
+測試不會呼叫 Claude，也不會連到 WordPress，所以不花錢、不用網路。
+
+前端（狀態機、計時）：
+
+```bash
+cd frontend
+npm test
+```
+
+後端（輸入驗證、HTML 清洗、WordPress 錯誤處理、自動選題、API）：
+
+```bash
+cd backend
+# Windows
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m pytest
+# macOS / Linux
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python -m pytest
+```
 
 ## Claude 憑證
 

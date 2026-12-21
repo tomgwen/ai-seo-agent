@@ -12,18 +12,19 @@ export default function App() {
 
   /**
    * 按「生成」：依序呼叫兩個 API，每完成一步就 dispatch 一次，畫面跟著變。
-   * input = { topic, keywords, brand, cta }（brand、cta 是選填）
+   * input = { topic, keywords, brand, cta, research }（brand、cta、research 是選填）
+   * at: Date.now() 是給進度條算秒數用的；reducer 要保持純函式，所以時間在這裡取
    */
   async function handleGenerate(input) {
-    dispatch({ type: 'GENERATE' }) // → outlining
+    dispatch({ type: 'GENERATE', at: Date.now() }) // → outlining
 
     // Step 1
     let outline
     try {
       outline = await api.createOutline(input)
-      dispatch({ type: 'OUTLINE_SUCCESS', outline }) // → writing
+      dispatch({ type: 'OUTLINE_SUCCESS', outline, at: Date.now() }) // → writing
     } catch (err) {
-      dispatch({ type: 'GENERATE_FAIL', step: 'outline', error: err.message })
+      dispatch({ type: 'GENERATE_FAIL', step: 'outline', error: err.message, at: Date.now() })
       toast.error(`Step 1 失敗：${err.message}`)
       return // Step 1 失敗就不跑 Step 2
     }
@@ -33,10 +34,10 @@ export default function App() {
     // dispatch 之後 state 要等下一次 render 才會更新，這個函式裡的 state 還是舊的
     try {
       const article = await api.createArticle({ ...input, outline })
-      dispatch({ type: 'ARTICLE_SUCCESS', article }) // → ready
+      dispatch({ type: 'ARTICLE_SUCCESS', article, at: Date.now() }) // → ready
       toast.success('文章生成完成')
     } catch (err) {
-      dispatch({ type: 'GENERATE_FAIL', step: 'article', error: err.message })
+      dispatch({ type: 'GENERATE_FAIL', step: 'article', error: err.message, at: Date.now() })
       toast.error(`Step 2 失敗：${err.message}`)
     }
   }
@@ -107,6 +108,7 @@ export default function App() {
             failedStep={state.failedStep}
             error={state.status === 'failed' ? state.error : null}
             outline={state.outline}
+            timing={state.timing}
           />
         )}
 

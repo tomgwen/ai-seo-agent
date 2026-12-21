@@ -1,8 +1,27 @@
+import { useEffect, useState } from 'react'
+import { isGenerating } from '../state/pipelineReducer'
+import { formatSeconds, stepDurations } from '../state/stepTiming'
+
 const STEPS = [
-  { label: 'Step 1 規劃文章大綱', activeText: '正在規劃文章大綱…' },
-  { label: 'Step 2 撰寫 HTML 內文', activeText: '正在撰寫 HTML 內文…' },
-  { label: '完成', activeText: '' },
+  { key: 'outline', label: 'Step 1 規劃文章大綱', activeText: '正在規劃文章大綱…' },
+  { key: 'article', label: 'Step 2 撰寫 HTML 內文', activeText: '正在撰寫 HTML 內文…' },
+  { key: 'done', label: '完成', activeText: '' },
 ]
+
+/**
+ * 生成中每 0.25 秒更新一次「現在時間」，讓秒數跟著跑；沒在生成就不開計時器。
+ * 秒數只跟畫面有關，所以計時器放在這個元件裡，不放進 pipelineReducer。
+ */
+function useNow(active) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!active) return
+    setNow(Date.now())
+    const id = setInterval(() => setNow(Date.now()), 250)
+    return () => clearInterval(id) // 生成結束或元件移除時，一定要清掉計時器
+  }, [active])
+  return now
+}
 
 /**
  * 根據目前的 status，算出第 index 個步驟該顯示什麼狀態：
@@ -38,9 +57,17 @@ function StepIcon({ state }) {
   )
 }
 
-export default function StepTracker({ status, failedStep, error, outline }) {
+export default function StepTracker({ status, failedStep, error, outline, timing }) {
   const states = STEPS.map((_, i) => getStepState(i, status, failedStep))
   const activeIndex = states.indexOf('active')
+
+  const now = useNow(isGenerating(status))
+  const durations = stepDurations(timing, now)
+  // 「完成」後面顯示總共花了幾秒
+  durations.done =
+    states[2] === 'done' && durations.outline != null && durations.article != null
+      ? durations.outline + durations.article
+      : null
 
   return (
     <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -59,6 +86,12 @@ export default function StepTracker({ status, failedStep, error, outline }) {
                 }`}
               >
                 {step.label}
+                {states[i] !== 'pending' && durations[step.key] != null && (
+                  <span className="ml-1.5 font-normal text-slate-400 tabular-nums">
+                    {step.key === 'done' ? '共 ' : ''}
+                    {formatSeconds(durations[step.key])}
+                  </span>
+                )}
               </span>
             </span>
             {i < STEPS.length - 1 && <span className="text-slate-300">➔</span>}
