@@ -12,7 +12,7 @@
 ## 需求
 
 - Python 3.11 以上
-- Node.js 20 以上
+- Node.js 20.19 以上，或 22.12 以上（Vite 8 的要求）
 - Docker Desktop（或用 [Local](https://localwp.com/) 架 WordPress）
 - Claude API 憑證（不想花費的話可以先用 mock 模式）
 
@@ -31,17 +31,25 @@ docker compose up -d
 
 ### 2. 啟動後端（http://localhost:8000）
 
-```bash
+Windows（PowerShell）：
+
+```powershell
 cd backend
 python -m venv .venv
-# Windows（PowerShell）
-.venv\Scripts\Activate.ps1
-# macOS / Linux
-source .venv/bin/activate
-
-pip install -r requirements.txt
-cp .env.example .env        # Windows PowerShell 用：Copy-Item .env.example .env
+.venv\Scripts\python -m pip install -r requirements.txt
+Copy-Item .env.example .env
 ```
+
+macOS / Linux：
+
+```bash
+cd backend
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+cp .env.example .env
+```
+
+> 這裡直接用虛擬環境裡的 `python`，不需要先「啟用」虛擬環境。Windows 預設會擋下 `Activate.ps1` 這類 PowerShell 腳本，這樣寫就不會遇到。
 
 編輯 `backend/.env`：
 
@@ -55,10 +63,13 @@ cp .env.example .env        # Windows PowerShell 用：Copy-Item .env.example .e
 | `WP_APP_PASSWORD` | 第 1 步產生的應用程式密碼 |
 | `CORS_ORIGINS` | 允許的前端網址，預設 `http://localhost:5173` |
 
-啟動：
+啟動（在 `backend/` 資料夾裡）：
 
 ```bash
-uvicorn app.main:app --reload --port 8000
+# Windows
+.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
+# macOS / Linux
+.venv/bin/python -m uvicorn app.main:app --reload --port 8000
 ```
 
 API 測試頁：http://localhost:8000/docs
